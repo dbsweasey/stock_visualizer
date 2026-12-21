@@ -22,6 +22,8 @@ const WebSocketContext = createContext(null);
 export function WebSocketProvider({children}) {
   const wsRef = useRef(null);
   const registryRef = useRef(new Map());
+  // Callbacks still waiting for their history: Map<subscriptionKey, Set<callback>>
+  const awaitingSnapshotRef = useRef(new Map());
   const reconnectTimerRef = useRef(null);
 
   // ── Helpers ──────────────────────────────────────────────────────────────
@@ -34,9 +36,21 @@ export function WebSocketProvider({children}) {
     const key = makeKey(symbol, interval);
     const callbacks = registryRef.current.get(key)
 
-    if (callbacks) {
-      callbacks.forEach((cb) => cb(msg));
+    if (!callbacks) return;
+
+    const awaiting = awaitingSnapshotRef.current.get(key);
+
+    if (msg.type === "snapshot") {
+      // Only charts that asked for history get it, others are already up to date
+      awaitingSnapshotRef.current.delete(key);
+      awaiting?.forEach((cb) => cb(msg));
+      return;
     }
+
+    // Hold updates back from a chart until its history has loaded
+    callbacks.forEach((cb) => {
+      if (!awaiting?.has(cb)) cb(msg);
+    });
   }
 
   // ── WS Lifecycle ─────────────────────────────────────────────────────────
@@ -56,6 +70,9 @@ export function WebSocketProvider({children}) {
       // Resubscribe if needed
       registryRef.current.forEach((callbacks, key) => {
         if (callbacks.size > 0) {
+          // Reload history to fill anything missed while disconnected
+          awaitingSnapshotRef.current.set(key, new Set(callbacks));
+
           const [symbol, interval] = key.split(":");
           ws.send(JSON.stringify({
             type: "subscribe",
@@ -102,7 +119,8 @@ export function WebSocketProvider({children}) {
 
   /**
    * Subscribe a callback to a specific symbol interval pair.
-   * Sends message to backend the first time this pair is registered
+   * Always messages the backend, since its reply carries the history
+   * each new chart needs (repeat subscribes are harmless there)
    * 
    * @param {string} symbol 
    * @param {number} interval 
@@ -117,11 +135,15 @@ export function WebSocketProvider({children}) {
     }
 
     const callbacks = registryRef.current.get(key)
-    const isFirstSubscriber = callbacks.size === 0;
     callbacks.add(callback)
 
-    // Check if first sub so as to not flood backend
-    if (isFirstSubscriber && wsRef.current?.readyState === WebSocket.OPEN) {
+    if (!awaitingSnapshotRef.current.has(key)) {
+      awaitingSnapshotRef.current.set(key, new Set());
+    }
+    awaitingSnapshotRef.current.get(key).add(callback);
+
+    // If the socket isn't open yet, onopen subscribes instead
+    if (wsRef.current?.readyState === WebSocket.OPEN) {
       wsRef.current.send(JSON.stringify({
         type: "subscribe",
         symbol,
@@ -148,6 +170,7 @@ export function WebSocketProvider({children}) {
     if (!callbacks) return;
 
     callbacks.delete(callback);
+    awaitingSnapshotRef.current.get(key)?.delete(callback);
 
     // Send unsubscribe to backend
     if (callbacks.size === 0) {

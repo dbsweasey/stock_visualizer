@@ -1,18 +1,20 @@
 import time
 import asyncio
 import logging
+
 logger = logging.getLogger(__name__)
 
 from services.ingest import TICK_QUEUE
 
+
 async def candle_consumer(engine, manager):
-    """ Consumes a tick from TICK_QUEUE
+    """Consumes a tick from TICK_QUEUE
 
     Reads the tick from queue when available. Passes it to the engine
     to develop a series of events.
 
     Args:
-        engine (CandleEngine): The candle engine 
+        engine (CandleEngine): The candle engine
     """
     while True:
         tick = await TICK_QUEUE.get()
@@ -20,19 +22,18 @@ async def candle_consumer(engine, manager):
         events = engine.process_tick(tick)
 
         for event in events:
-            await manager.broadcast(
-                event
-            )
+            await manager.broadcast(event)
+
 
 async def candle_heartbeat(engine, manager):
-    """ The heartbeat of the architecture. Ensures candles are closed at the 
+    """The heartbeat of the architecture. Ensures candles are closed at the
     end of every interval, providing a continuous stream of data regardless of
     the volatility of market data.
 
     Checks whether a candle should be closed based on the current time. If so,
-    broadcasts all close events. 
+    broadcasts all close events.
 
-    Fires often to ensure no candle is closed too late. 
+    Fires often to ensure no candle is closed too late.
 
     Args:
         engine (CandleEngine): The engine responsible for the internal clock and handling candles,
@@ -49,7 +50,7 @@ async def candle_heartbeat(engine, manager):
             # Broadcast to the client
             for event in events:
                 await manager.broadcast(event)
-                
+
         except asyncio.CancelledError:
             logger.info("Candle heartbeat shutting down gracefully")
             raise

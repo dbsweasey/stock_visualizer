@@ -21,15 +21,9 @@ AVAILABLE_INTERVALS_MAP = [
     {"value": 900, "label": "15m"},
     {"value": 3600, "label": "1hr"},
 ]
-# AVAILABLE_INTERVALS_MAP = [
-#     {"value": 1, "label": "1s"},
-#     {"value": 5, "label": "5s"},
-# ]
 
 # Pure numbers, for backend use
 AVAILABLE_INTERVALS = [i["value"] for i in AVAILABLE_INTERVALS_MAP]
 
 # Available symbols
-AVAILABLE_SYMBOLS = ["AAPL", "MSFT", "GOOG", "AMZN", "NVDA", "META", "TSLA"]
-
-# AVAILABLE_SYMBOLS = ["AAPL"]
+AVAILABLE_SYMBOLS = ["AAPL", "MSFT", "GOOG", "AMZN", "NVDA", "META", "TSLA", "SPY"]

@@ -5,7 +5,7 @@ import { DEV_IP, PORT } from "../config";
  * Checks backend to grab config. Contains which intervals and
  * symbols are available by the backend. Allows backend to be source
  * of truth.
- * 
+ *
  * @returns {object} {config, loading}
  */
 export default function useDashboardConfig() {
@@ -13,15 +13,15 @@ export default function useDashboardConfig() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    console.log("Fetching config...")
-    fetch(`http://localhost:8000/config`)
+    console.log("Fetching config...");
+    fetch(`http://${DEV_IP}:${PORT}/config`)
       .then((r) => r.json())
       .then(setConfig)
-      .catch((err) => console.error("Fetch failed:", err))
+      .catch((err) => console.error(err))
       .finally(() => setLoading(false));
 
-    console.log("Config fetched:", config)
-  }, [])
+    console.log("Config fetched.", config);
+  }, []);
 
-  return {config, loading}
+  return { config, loading };
 }

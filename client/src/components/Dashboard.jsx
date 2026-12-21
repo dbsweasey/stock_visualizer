@@ -11,12 +11,12 @@ function makeChart(symbol = "AAPL", interval = 5) {
 
 /**
  * Dashboard
- * 
+ *
  * Manages an ordered list of active charts.
  * Each is identified by an id so adding an removing does
  * not create rendering confusion
- * 
- * @param {string[]} symbols 
+ *
+ * @param {string[]} symbols
  * @param {object[]} invertals [{label, value}]
  */
 export default function Dashboard({ symbols, intervals }) {
@@ -35,7 +35,7 @@ export default function Dashboard({ symbols, intervals }) {
   return (
     <div className="dashboard">
       <div className="dashboard__toolbar">
-        <h1 className="dashboard__heading">Gooper Stocks Dashboard</h1>
+        <h1 className="dashboard__heading">Sweasey Stocks Dashboard</h1>
         <button className="dashboard__add-btn" onClick={addChart}>
           + Add Chart
         </button>
@@ -54,7 +54,7 @@ export default function Dashboard({ symbols, intervals }) {
           />
         ))}
       </div>
-      
+
       {/* If the user has no charts. */}
       {charts.length === 0 && (
         <div className="dashboard__empty">

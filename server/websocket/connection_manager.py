@@ -80,8 +80,9 @@ class ConnectionManager:
         """
         # Gather dead connections
         dead = []
-        # Send to all connections
-        for ws in self.subscriptions[event.symbol][event.interval]:
+        # Send to all connections. Loop over a copy, since clients can subscribe or
+        # disconnect while a send is in progress
+        for ws in list(self.subscriptions[event.symbol][event.interval]):
             try:
                 await ws.send_json({
                     "type": event.type,

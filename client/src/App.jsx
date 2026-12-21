@@ -1,17 +1,19 @@
+import { useState, useEffect } from "react";
+
+import PriceChart from "./components/PriceChart";
 import { WebSocketProvider } from "./services/WebSocketContext";
 import Dashboard from "./components/Dashboard";
 import useDashboardConfig from "./hooks/UseDashboardConfig";
 
 function App() {
-
   // Get config
-  const { config, loading } = useDashboardConfig()
+  const { config, loading } = useDashboardConfig();
 
-  // Could make this nicer 
-  if (loading) return <p>Loading...</p>
+  // Could make this nicer
+  if (loading) return <p>Loading...</p>;
   return (
     <WebSocketProvider>
-      <Dashboard symbols={config.symbols} intervals={config.intervals}/>
+      <Dashboard symbols={config.symbols} intervals={config.intervals} />
     </WebSocketProvider>
   );
 }
