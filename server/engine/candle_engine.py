@@ -5,11 +5,18 @@ import logging
 logger = logging.getLogger(__name__)
 
 from engine.timeframe_aggregator import TimeframeAggregator
+from indicators.session import SessionIndicators
+from models.candle import Candle
 from models.event import Event
 from models.tick import Tick
 from utils.time import get_next_boundry, current, get_bucket
 
-from config import AVAILABLE_INTERVALS, AVAILABLE_SYMBOLS
+from config import (
+    AVAILABLE_INTERVALS,
+    AVAILABLE_SYMBOLS,
+    DEFAULT_HISTORY_SIZE,
+    HISTORY_SIZE,
+)
 
 
 class CandleEngine:
@@ -29,6 +36,8 @@ class CandleEngine:
 
         # Available intervals
         self.aggregators = {}
+        # Session levels (VWAP, opening range), one per symbol, shared by its intervals
+        self.sessions = {}
         for symbol in AVAILABLE_SYMBOLS:
             self.register_symbol(symbol)
 
@@ -45,9 +54,14 @@ class CandleEngine:
 
         logger.info(f"Registering {symbol} to CandleEngine")
 
+        session = self.sessions[symbol] = SessionIndicators()
+
         # Create aggs for all intervals.
         self.aggregators[symbol] = {
-            interval: TimeframeAggregator(interval) for interval in AVAILABLE_INTERVALS
+            interval: TimeframeAggregator(
+                interval, session, HISTORY_SIZE.get(interval, DEFAULT_HISTORY_SIZE)
+            )
+            for interval in AVAILABLE_INTERVALS
         }
 
     def process_tick(self, tick: Tick):
@@ -71,6 +85,8 @@ class CandleEngine:
         if symbol not in self.aggregators:
             raise ValueError(f"{symbol} not initialized")
 
+        self.sessions[symbol].add_trade(tick.timestamp, tick.price, tick.size)
+
         events = []
         for tf, agg in self.aggregators[symbol].items():
             # Update the candle based on tick
@@ -81,6 +97,45 @@ class CandleEngine:
                 events.append(Event("candle_update", symbol, tf, agg.current))
 
         return events
+
+    def load_history(
+        self, symbol: str, bars: list, earlier: list, recent: list, now: float
+    ):
+        """Loads history of a symbol, before any live ticks. All lists in time order.
+
+        Intervals of a minute and up are built from the bars, shorter ones from the
+        earlier trades. Recent trades complete both.
+
+        Args:
+            symbol (str): The stock ticker symbol
+            bars (list): (Candle, vwap) of 1 minute bars over several days
+            earlier (list): Ticks of today, up to the end of the last bar
+            recent (list): Ticks since the end of the last bar
+            now (float): Time up to which the history is complete
+        """
+        aggregators = self.aggregators[symbol].items()
+        long = [agg for tf, agg in aggregators if tf >= 60]
+        short = [agg for tf, agg in aggregators if tf < 60]
+
+        session = self.sessions[symbol]
+        for bar, vwap in bars:
+            for agg in long:
+                agg.load(bar, bar.time + 59.999, session)
+            session.add_bar(bar, vwap)
+        self._load_ticks(long, recent, session, now)
+
+        # The session is at its latest state now, short candles need it as it was. So
+        # replay the day in a separate one
+        self._load_ticks(short, earlier + recent, SessionIndicators(), now)
+
+    def _load_ticks(self, aggregators, ticks, session, now):
+        for tick in ticks:
+            trade = Candle(tick.timestamp, tick.price, tick.size)
+            for agg in aggregators:
+                agg.load(trade, tick.timestamp, session)
+            session.add_trade(tick.timestamp, tick.price, tick.size)
+        for agg in aggregators:
+            agg.finish_loading(now, session)
 
     def get_history(self, symbol: str, interval: int):
         """Retrieves the candle series history stored within an aggregator

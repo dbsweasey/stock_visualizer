@@ -37,7 +37,7 @@ class WebSocketHandler:
             "type": "snapshot",
             "symbol": symbol,
             "interval": interval,
-            "candles": [c.__dict__ for c in candles]
+            "candles": [c.to_dict() for c in candles]
         })
 
     # TODO: Restructure to "subscribe" and "unsubscribe"

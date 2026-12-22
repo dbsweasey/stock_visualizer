@@ -7,7 +7,7 @@ logger = logging.getLogger(__name__)
 from services.ingest import TICK_QUEUE
 
 
-async def candle_consumer(engine, manager):
+async def candle_consumer(engine, manager, seen=frozenset()):
     """Consumes a tick from TICK_QUEUE
 
     Reads the tick from queue when available. Passes it to the engine
@@ -15,9 +15,14 @@ async def candle_consumer(engine, manager):
 
     Args:
         engine (CandleEngine): The candle engine
+
+        seen (set): (symbol, trade id) pairs already loaded by the backfill, to be skipped
     """
     while True:
         tick = await TICK_QUEUE.get()
+
+        if (tick.symbol, tick.id) in seen:
+            continue
 
         events = engine.process_tick(tick)
 

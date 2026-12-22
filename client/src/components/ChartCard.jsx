@@ -2,6 +2,9 @@ import { useState } from "react";
 import PriceChart from "./PriceChart";
 import Intervals from "./Intervals";
 import Symbols from "./Symbols";
+import Quote from "./Quote";
+import IndicatorMenu from "./IndicatorMenu";
+import { loadEnabled, saveEnabled } from "../indicators/definitions";
 
 
 /**
@@ -26,6 +29,18 @@ export default function ChartCard({
 }) {
   const [symbol, setSymbol] = useState(initialSymbol);
   const [interval, setInterval] = useState(initialInterval);
+  const [indicators, setIndicators] = useState(loadEnabled);
+  // Newest candle, with the symbol it belongs to
+  const [latest, setLatest] = useState(null);
+
+  // Also remembers the selection for new charts
+  function toggleIndicator(id) {
+    const next = indicators.includes(id)
+      ? indicators.filter((i) => i !== id)
+      : [...indicators, id];
+    setIndicators(next);
+    saveEnabled(next);
+  }
 
   // Converts interval (seconds) to a long string for display (5 -> 5 seconds)
   function getIntervalLabel(seconds) {
@@ -44,17 +59,28 @@ export default function ChartCard({
     <div className="chart-card">
       <div className="chart-card__header">
         <span className="chart-card__title">
-          {symbol}{" "}
-          <span className="chart-card__interval">
-            · {getIntervalLabel(interval)}
+          <span>
+            {symbol}{" "}
+            <span className="chart-card__interval">
+              · {getIntervalLabel(interval)}
+            </span>
           </span>
+          {/* Never show the previous symbol's price while the new one loads */}
+          {latest?.symbol === symbol && <Quote candle={latest.candle} />}
         </span>
         <button className="chart-card__remove" onClick={onRemove} title="Remove chart">
           ✕
         </button>
       </div>
 
-      <PriceChart symbol={symbol} interval={interval} />
+      <IndicatorMenu enabled={indicators} onToggle={toggleIndicator} />
+
+      <PriceChart
+        symbol={symbol}
+        interval={interval}
+        indicators={indicators}
+        onLatest={setLatest}
+      />
 
       <div className="chart-card__controls">
         <Intervals intervals={intervals} control={setInterval} selected={interval} />

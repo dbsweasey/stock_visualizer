@@ -88,7 +88,7 @@ class ConnectionManager:
                     "type": event.type,
                     "symbol": event.symbol,
                     "interval": event.interval,
-                    "candle": event.candle.__dict__
+                    "candle": event.candle.to_dict()
                 })
             except Exception:
                 dead.append(ws)

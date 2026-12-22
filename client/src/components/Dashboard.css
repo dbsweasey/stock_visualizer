@@ -84,6 +84,9 @@ body {
 }
 
 .chart-card__title {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
   font-size: 14px;
   font-weight: 600;
   color: #e6edf3;

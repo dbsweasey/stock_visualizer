@@ -53,7 +53,7 @@ async def random_ingest_basic(
             price_map[symbol] = price
 
             # 3. Create tick, add to queue
-            tick = Tick(price, symbol, time.time())
+            tick = Tick(price, symbol, time.time(), random.randint(1, 200))
             await TICK_QUEUE.put(tick)
 
         # 4. Wait for random time
@@ -105,7 +105,7 @@ async def random_ingest_high_frequency(tps: int = 500, stall: bool = True):
                 exchange_time_secs -= random.uniform(0.05, 0.20)
 
             # Create tick, add to queue
-            tick = Tick(price, symbol, exchange_time_secs)
+            tick = Tick(price, symbol, exchange_time_secs, random.randint(1, 200))
 
             await TICK_QUEUE.put(tick)
 
@@ -124,7 +124,9 @@ async def get_market_data(data):
     """Callback function for stock_stream, adds tick to queue to be digested.
     This is the "producer" in the producer/consumer model.
     """
-    tick = Tick(data.price, data.symbol, data.timestamp.timestamp())
+    tick = Tick(
+        data.price, data.symbol, data.timestamp.timestamp(), data.size, data.id
+    )
     print("TICK", tick)
     await TICK_QUEUE.put(tick)
 
@@ -139,3 +141,8 @@ async def ingest():
         await stock_stream._run_forever()
     finally:
         await stock_stream.stop()
+
+
+def stream_is_live():
+    """Whether the live stream is connected and has asked for trades"""
+    return stock_stream._running

@@ -39,12 +39,36 @@ The architecture supports any number of intervals spanning any amount of time; t
 - 15 minute
 - 1 hour
 
+### Indicators
+
+Each chart has its own toggles. Values are calculated on the server and sent with every candle.
+
+| Indicator | Settings | Shown as |
+|---|---|---|
+| VWAP and bands | From 9:30 ET, 1 and 2 standard deviations | Lines over price |
+| EMA | 9 and 20 candles | Lines over price |
+| Opening range | High and low of 9:30-9:45 ET | Lines over price |
+| Volume | | Bars below price |
+| RSI | 14 candles | Own pane |
+| MACD | 12/26/9 | Own pane |
+| ATR | 14 candles | Number |
+| RVOL | Last closed candle against the 20 before it | Number |
+
+Good to know:
+
+- Alpaca's free feed only has trades from the **IEX** exchange, a small part of the whole market. VWAP and volume will therefore differ from platforms that use the full feed.
+- Candles without trades leave the indicators unchanged.
+- Early market closes (1pm ET, a few days a year) are not handled. VWAP keeps running until 4pm on those days.
+- Periods are set in `server/config.py`. If you change one, update its label in `client/src/indicators/definitions.js`.
+
 ## Features
 
 - Live market data
+- Technical indicators for day trading
+- Current price per chart, with the percentage change since today's open
 - Per symbol per interval WebSocket subscriptions
 - Any number of charts
-- Candles cached since server startup
+- History loaded at startup: 15 days for intervals of 1 minute and up, today's trades for 5s and 15s, and the last hour for 1s
 - Handles network jitters
 - Gracefully displays empty candles
 - Backend WebSocket subscription map with clean disconnects/unsubscribes
@@ -58,10 +82,11 @@ flowchart TD
 
     subgraph server["Server (FastAPI)"]
         ingest["Ingest"]
+        backfill["Backfill<br/>once, at startup"]
         queue[("Tick queue")]
         consumer["Candle consumer"]
         heartbeat["Heartbeat clock"]
-        engine["Candle engine<br/>current candles + history<br/>per symbol and interval"]
+        engine["Candle engine<br/>current candles + history + indicators<br/>per symbol and interval"]
         handler["WebSocket handler"]
         manager["Connection manager<br/>subscriptions"]
     end
@@ -72,6 +97,8 @@ flowchart TD
     end
 
     alpaca -->|trades| ingest
+    alpaca -->|past bars and trades| backfill
+    backfill --> engine
     ingest -->|ticks| queue
     queue --> consumer
     consumer -->|update candles| engine
@@ -85,6 +112,7 @@ flowchart TD
     context <--> charts
 ```
 
+0. **Backfill:** at startup, recent bars and trades are loaded into the candle engine. Live ticks wait in the queue until this is done.
 1. **Ingest:** trades stream in from Alpaca and are placed on a queue as ticks.
 2. **Build candles:** the consumer passes each tick to the candle engine, which updates the current candle for every interval of that symbol. A heartbeat closes candles on time, even when there are no trades.
 3. **Subscribe:** each chart subscribes to a symbol and interval, and receives the cached history as a snapshot.
@@ -110,6 +138,20 @@ flowchart TD
 - TradingView
 - NPM
 
+## Development
+
+Run the server without live market data, for example after hours. Prices are then simulated:
+
+```
+DATA_SOURCE=random        # in server/.env, default is alpaca
+```
+
+Run the server tests from `server/`:
+
+```
+python -m unittest discover -s tests -t .
+```
+
 ## Motivation
 
 Stocks, trading, and economics in general have always been interesting to me. Smart investing is a great way to build wealth and become financially secure, and the market has an unimaginable amount of data. That combination makes it a topic worth exploring.
@@ -124,8 +166,10 @@ I want to add AI elements to analyze each chart with technical indicators, marke
 stock_visualizer/
 ├── server/
 │   ├── engine/
+│   ├── indicators/
 │   ├── models/
 │   ├── services/
+│   ├── tests/
 │   ├── utils/
 │   ├── websocket/
 │   ├── alpaca_test.py (exploring functionality and data structure)
@@ -140,12 +184,18 @@ stock_visualizer/
 │   │   │   ├── ChartCard.jsx
 │   │   │   ├── Dashboard.css
 │   │   │   ├── Dashboard.jsx
+│   │   │   ├── IndicatorLegend.jsx
+│   │   │   ├── IndicatorMenu.jsx
+│   │   │   ├── Indicators.css
 │   │   │   ├── Intervals.css
 │   │   │   ├── Intervals.jsx
 │   │   │   ├── PriceChart.jsx
+│   │   │   ├── Quote.css
+│   │   │   ├── Quote.jsx
 │   │   │   ├── Symbols.css
 │   │   │   └── Symbols.jsx
 │   │   ├── hooks/
+│   │   ├── indicators/
 │   │   ├── services/
 │   │   ├── App.css
 │   │   ├── App.jsx
@@ -166,7 +216,6 @@ stock_visualizer/
 ## Future Improvements
 
 - Implement Redis cache for persistence
-- Use Alpaca historical data for long-term trading
+- Daily candles for long-term trading
 - tracemalloc for memory optimization
-- Add technical indicators
 - Agentic capabilities for technical indicators, market sentiment, etc.
